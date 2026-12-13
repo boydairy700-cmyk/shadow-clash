@@ -3758,7 +3758,10 @@ func _build_arena(n: int):
 
 func scan(nm: String, pos: Vector3, h: float, ry: float):
 	var path: = "res://env/pr/%s/%s.gltf" % [nm, nm]
-	var n: Node3D = load(path).instantiate()
+	var ps: PackedScene = load(path) if ResourceLoader.exists(path) else null
+	if ps == null:
+		return
+	var n: Node3D = ps.instantiate()
 	var bb: = AABB()
 	var first: = true
 	for m in n.find_children("*", "MeshInstance3D", true, false):
@@ -3867,19 +3870,20 @@ func build_forest(night: = false, grove: = false):
 		var spots: = [[-6.2, -6.5, 0.6], [6.4, -7.0, 2.4], [0.5, -9.4, 4.0], [-7.5, 1.5, 5.5], [7.2, 2.0, 1.0]]
 		for k in spots.size():
 			var sp: Array = spots[k]
-			scan("gothic_statue", Vector3(sp[0], 0, sp[1]), 4.2, sp[2])
+			prop_statue(Vector3(sp[0], 0, sp[1]), 4.2, sp[2])
 		for k in 3:
 			var a3: = TAU * (k + 0.5) / 3.0 + 0.3
 			var fp: = Vector3(cos(a3) * 8.8, 0, sin(a3) * 8.8 - 2.0)
-			scan("stone_fire_pit", fp, 0.9, 0.0)
+			prop_fire_pit(fp, 0.9, 0.0)
 			var ol: = OmniLight3D.new()
 			ol.position = fp + Vector3(0, 1.2, 0)
 			ol.light_color = Color(1.0, 0.55, 0.2)
 			ol.light_energy = 2.2
 			ol.omni_range = 7.0
 			world.add_child(ol)
-		scan("wooden_barrels_01", Vector3(-4.0, 0, -9.3), 1.2, 0.4)
-		scan("tree_stump_01", Vector3(4.6, 0, 6.2), 0.8, 1.0)
+		prop_barrel(Vector3(-4.0, 0, -9.3), 0.4)
+		prop_barrel(Vector3(-4.7, 0, -9.6), 1.2)
+		prop_stump(Vector3(4.6, 0, 6.2), 0.8, 1.0)
 	var sun: = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-30, 25, 0)
 	sun.light_color = Color(1, 0.82, 0.62) if not night else (Color(0.95, 0.22, 0.18) if not grove else Color(0.45, 0.6, 1.0))
@@ -4018,45 +4022,251 @@ func _cyl(r: float, h: float, pos: Vector3, col: Color, rot: = Vector3.ZERO, emi
 	world.add_child(m)
 	return m
 
+
+func prop_box(sz: Vector3, pos: Vector3, col: Color, ry: = 0.0, rough: = 0.9) -> MeshInstance3D:
+	var m: = MeshInstance3D.new()
+	var b: = BoxMesh.new()
+	b.size = sz
+	m.mesh = b
+	var mt: = StandardMaterial3D.new()
+	mt.albedo_color = col
+	mt.roughness = rough
+	m.material_override = mt
+	m.position = pos
+	m.rotation.y = ry
+	world.add_child(m)
+	return m
+
+func prop_cyl(r: float, h: float, pos: Vector3, col: Color, rot: = Vector3.ZERO, rough: = 0.8) -> MeshInstance3D:
+	var m: = MeshInstance3D.new()
+	var c: = CylinderMesh.new()
+	c.top_radius = r
+	c.bottom_radius = r
+	c.height = h
+	c.radial_segments = 16
+	m.mesh = c
+	var mt: = StandardMaterial3D.new()
+	mt.albedo_color = col
+	mt.roughness = rough
+	m.material_override = mt
+	m.position = pos
+	m.rotation = rot
+	world.add_child(m)
+	return m
+
+func prop_torch(pos: Vector3, ry: = 0.0):
+	var iron: = Color(0.16, 0.15, 0.14)
+	prop_box(Vector3(0.1, 0.1, 0.34), pos + Vector3(0, 0, 0.0), iron, ry)
+	prop_cyl(0.13, 0.2, pos + Vector3(0, 0.05, 0.14), iron, Vector3.ZERO, 0.5)
+	var fl: = MeshInstance3D.new()
+	var sm: = SphereMesh.new()
+	sm.radius = 0.11
+	sm.height = 0.34
+	sm.radial_segments = 10
+	sm.rings = 6
+	fl.mesh = sm
+	var fm: = StandardMaterial3D.new()
+	fm.albedo_color = Color(1.0, 0.55, 0.12)
+	fm.emission_enabled = true
+	fm.emission = Color(1.0, 0.52, 0.12)
+	fm.emission_energy_multiplier = 3.2
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fl.material_override = fm
+	fl.position = pos + Vector3(0, 0.22, 0.14)
+	world.add_child(fl)
+
+func prop_crate(pos: Vector3, ry: = 0.0, sc: = 1.0):
+	var wood: = Color(0.42, 0.29, 0.17)
+	var dark: = Color(0.24, 0.16, 0.09)
+	var w: = 0.72 * sc
+	var c: = Vector3(pos.x, pos.y + w * 0.5, pos.z)
+	prop_box(Vector3(w, w, w), c, wood, ry)
+	prop_box(Vector3(w * 1.02, w * 0.12, w * 1.02), c + Vector3(0, w * 0.36, 0), dark, ry)
+	prop_box(Vector3(w * 1.02, w * 0.12, w * 1.02), c - Vector3(0, w * 0.36, 0), dark, ry)
+	prop_box(Vector3(w * 0.12, w * 1.02, w * 1.02), c, dark, ry)
+
+func prop_barrel(pos: Vector3, ry: = 0.0):
+	var wood: = Color(0.36, 0.24, 0.14)
+	var iron: = Color(0.2, 0.19, 0.18)
+	var h: = 0.92
+	prop_cyl(0.33, h, pos + Vector3(0, h * 0.5, 0), wood, Vector3.ZERO, 0.85)
+	for yy in [0.2, 0.72]:
+		prop_cyl(0.345, 0.06, pos + Vector3(0, yy, 0), iron, Vector3.ZERO, 0.45)
+
+func prop_pillar(pos: Vector3, h: = 4.2):
+	var stone: = Color(0.5, 0.47, 0.44)
+	prop_box(Vector3(0.9, 0.25, 0.9), pos + Vector3(0, 0.12, 0), stone)
+	prop_cyl(0.32, h, pos + Vector3(0, h * 0.5 + 0.25, 0), stone, Vector3.ZERO, 0.9)
+	prop_box(Vector3(0.85, 0.25, 0.85), pos + Vector3(0, h + 0.35, 0), stone)
+
+
+func prop_statue(pos: Vector3, h: = 4.2, ry: = 0.0):
+	var stone: = Color(0.34, 0.33, 0.36)
+	var dark: = Color(0.24, 0.23, 0.26)
+	prop_box(Vector3(1.1, 0.5, 1.1), pos + Vector3(0, 0.25, 0), dark, ry, 0.95)
+	prop_box(Vector3(0.85, 0.3, 0.85), pos + Vector3(0, 0.65, 0), stone, ry, 0.95)
+	var body_h: = h * 0.62
+	var b: = MeshInstance3D.new()
+	var cm: = CylinderMesh.new()
+	cm.top_radius = 0.26
+	cm.bottom_radius = 0.44
+	cm.height = body_h
+	cm.radial_segments = 8
+	b.mesh = cm
+	var bmt: = StandardMaterial3D.new()
+	bmt.albedo_color = stone
+	bmt.roughness = 0.95
+	b.material_override = bmt
+	b.position = pos + Vector3(0, 0.8 + body_h * 0.5, 0)
+	b.rotation.y = ry
+	world.add_child(b)
+	var sh: = MeshInstance3D.new()
+	var sm3: = SphereMesh.new()
+	sm3.radius = 0.23
+	sm3.height = 0.5
+	sm3.radial_segments = 10
+	sm3.rings = 6
+	sh.mesh = sm3
+	sh.material_override = bmt
+	sh.position = pos + Vector3(0, 0.8 + body_h + 0.22, 0)
+	world.add_child(sh)
+	prop_box(Vector3(0.78, 0.18, 0.42), pos + Vector3(0, 0.8 + body_h - 0.06, 0), stone, ry, 0.95)
+	prop_box(Vector3(0.5, 0.1, 0.34), pos + Vector3(0, 0.8 + body_h + 0.34, 0), dark, ry, 0.95)
+
+func prop_fire_pit(pos: Vector3, h: = 0.9, ry: = 0.0):
+	var stone: = Color(0.3, 0.28, 0.26)
+	var bowl: = MeshInstance3D.new()
+	var cm2: = CylinderMesh.new()
+	cm2.top_radius = 0.72
+	cm2.bottom_radius = 0.48
+	cm2.height = h * 0.6
+	cm2.radial_segments = 14
+	bowl.mesh = cm2
+	var mt: = StandardMaterial3D.new()
+	mt.albedo_color = stone
+	mt.roughness = 0.95
+	bowl.material_override = mt
+	bowl.position = pos + Vector3(0, h * 0.3, 0)
+	world.add_child(bowl)
+	var coal: = MeshInstance3D.new()
+	var dm: = CylinderMesh.new()
+	dm.top_radius = 0.62
+	dm.bottom_radius = 0.62
+	dm.height = 0.06
+	dm.radial_segments = 14
+	coal.mesh = dm
+	var cmat: = StandardMaterial3D.new()
+	cmat.albedo_color = Color(1.0, 0.42, 0.1)
+	cmat.emission_enabled = true
+	cmat.emission = Color(1.0, 0.4, 0.08)
+	cmat.emission_energy_multiplier = 2.2
+	cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	coal.material_override = cmat
+	coal.position = pos + Vector3(0, h * 0.6 + 0.03, 0)
+	world.add_child(coal)
+	var fl: = MeshInstance3D.new()
+	var sm4: = SphereMesh.new()
+	sm4.radius = 0.34
+	sm4.height = 1.0
+	sm4.radial_segments = 10
+	sm4.rings = 6
+	fl.mesh = sm4
+	var fmat: = StandardMaterial3D.new()
+	fmat.albedo_color = Color(1.0, 0.55, 0.12)
+	fmat.emission_enabled = true
+	fmat.emission = Color(1.0, 0.5, 0.1)
+	fmat.emission_energy_multiplier = 3.0
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fl.material_override = fmat
+	fl.position = pos + Vector3(0, h * 0.6 + 0.42, 0)
+	world.add_child(fl)
+
+func prop_stump(pos: Vector3, h: = 0.8, ry: = 0.0):
+	var bark: = Color(0.28, 0.2, 0.13)
+	var cut: = Color(0.5, 0.38, 0.24)
+	prop_cyl(0.34, h, pos + Vector3(0, h * 0.5, 0), bark, Vector3.ZERO, 0.95)
+	var top: = MeshInstance3D.new()
+	var cm3: = CylinderMesh.new()
+	cm3.top_radius = 0.33
+	cm3.bottom_radius = 0.33
+	cm3.height = 0.04
+	cm3.radial_segments = 14
+	top.mesh = cm3
+	var mt2: = StandardMaterial3D.new()
+	mt2.albedo_color = cut
+	mt2.roughness = 1.0
+	top.material_override = mt2
+	top.position = pos + Vector3(0, h + 0.02, 0)
+	world.add_child(top)
+
+func build_ring_kit():
+	var canvas: = Color(0.20, 0.24, 0.44)
+	var apron: = Color(0.10, 0.12, 0.28)
+	var post_c: = Color(0.22, 0.23, 0.26)
+	var steel: = Color(0.55, 0.56, 0.6)
+	# platform + canvas
+	prop_box(Vector3(10.4, 0.3, 10.4), Vector3(0, -0.03, -2.0), Color(0.09, 0.10, 0.22), 0.0, 0.95)
+	prop_box(Vector3(10.2, 0.06, 10.2), Vector3(0, 0.10, -2.0), canvas, 0.0, 1.0)
+	# apron skirts
+	for i in 4:
+		var a2: = i * PI / 2.0
+		var off: = Vector3(sin(a2) * 5.2, 0, cos(a2) * 5.2)
+		prop_box(Vector3(10.5, 0.34, 0.1), Vector3(0, -0.05, -2.0) + off, Color(0.06, 0.07, 0.18), a2, 0.9)
+	# corner posts + pads
+	var rope_cols: = [Color(0.85, 0.12, 0.14), Color(0.92, 0.92, 0.92), Color(0.15, 0.25, 0.8)]
+	for cx in [-1, 1]:
+		for cz in [-1, 1]:
+			var pp: = Vector3(cx * 4.95, 0, -2.0 + cz * 4.95)
+			prop_cyl(0.1, 1.55, pp + Vector3(0, 0.78, 0), post_c, Vector3.ZERO, 0.45)
+			prop_box(Vector3(0.26, 0.62, 0.26), pp + Vector3(0, 0.86, 0), rope_cols[0], 0.0, 0.7)
+			prop_cyl(0.16, 0.1, pp + Vector3(0, 1.58, 0), steel, Vector3.ZERO, 0.3)
+	# ropes, three heights, four sides
+	for k in 3:
+		var yy: = 0.42 + k * 0.34
+		for sd in 4:
+			var a3: = sd * PI / 2.0
+			var dir3: = Vector3(sin(a3), 0, cos(a3))
+			var cen: = Vector3(0, yy, -2.0) + dir3 * 4.95
+			var rot: = Vector3(0, 0, PI / 2.0) if sd % 2 == 0 else Vector3(PI / 2.0, 0, 0)
+			prop_cyl(0.035, 9.9, cen, rope_cols[k], rot, 0.6)
+	# ring steps
+	prop_box(Vector3(1.8, 0.2, 0.8), Vector3(0, -0.02, -2.0 + 5.6), Color(0.12, 0.13, 0.3), 0.0, 0.9)
+	prop_box(Vector3(1.8, 0.2, 0.8), Vector3(0, -0.24, -2.0 + 6.1), Color(0.1, 0.11, 0.26), 0.0, 0.9)
+	floor_h = 0.12
+
+func build_ring_stands():
+	var seat: = Color(0.07, 0.07, 0.09)
+	var head_c: = [Color(0.32, 0.26, 0.22), Color(0.24, 0.2, 0.18), Color(0.3, 0.22, 0.2), Color(0.2, 0.2, 0.24)]
+	for sd in 4:
+		var dirv: = Vector3(0, 0, -1).rotated(Vector3.UP, sd * PI / 2.0)
+		var side2: = dirv.cross(Vector3.UP)
+		for tier in 3:
+			var rr: = 9.4 + tier * 0.9
+			var yy: = 0.5 + tier * 0.55
+			prop_box(Vector3(12.0, 0.5, 1.1), Vector3(0, yy - 0.25, -2.0) + dirv * rr, seat, atan2(dirv.x, dirv.z), 0.95)
+			for k in 10:
+				var off2: = -5.0 + k * 1.1
+				var hp: = Vector3(0, yy + 0.3, -2.0) + dirv * rr + side2 * off2
+				var hd: = MeshInstance3D.new()
+				var sm2: = SphereMesh.new()
+				sm2.radius = 0.13
+				sm2.height = 0.26
+				sm2.radial_segments = 6
+				sm2.rings = 3
+				hd.mesh = sm2
+				var hm: = StandardMaterial3D.new()
+				hm.albedo_color = head_c[(sd + tier + k) % 4]
+				hm.roughness = 1.0
+				hd.material_override = hm
+				hd.position = hp
+				world.add_child(hd)
+
 func build_ring():
 
 	_box(Vector3(60, 0.1, 60), Vector3(0, -0.28, -2), Color(0.03, 0.03, 0.05), 1.0)
 
-	var rg: Node3D = (load("res://ringkit/wrestling_ring.glb") as PackedScene).instantiate()
-	rg.scale = Vector3(1.58, 1.0, 1.58)
-	rg.position = Vector3(0, 0.12 - 0.97, -2.0)
-	floor_h = 0.12
-	world.add_child(rg)
-
-	var crowd_scene: PackedScene = load("res://ringkit/crowd_block.glb")
-	for sd in 4:
-		var dirv: = Vector3(0, 0, -1).rotated(Vector3.UP, sd * PI / 2.0)
-		var side: = dirv.cross(Vector3.UP)
-		for off in [-4.0, 4.0]:
-			var cb: Node3D = crowd_scene.instantiate()
-			cb.position = Vector3(0, -0.2, -2.0) + dirv * 9.3 + side * off
-			cb.rotation.y = atan2( - dirv.x, - dirv.z)
-			world.add_child(cb)
-			var csh: = ShaderMaterial.new()
-			csh.shader = load("res://shaders/crowd.gdshader")
-			csh.set_shader_parameter("seed", float(sd * 2 + (0 if off < 0.0 else 1)))
-			csh.set_shader_parameter("dark", 0.26)
-			for mi in cb.find_children("*", "MeshInstance3D", true, false):
-				(mi as MeshInstance3D).material_override = csh
-
-	var matm: = StandardMaterial3D.new()
-	matm.albedo_color = Color(0.55, 0.62, 0.95)
-	if ResourceLoader.exists("res://ringkit/mat_tex.png"):
-		matm.albedo_texture = load("res://ringkit/mat_tex.png")
-		matm.uv1_scale = Vector3(4.0, 4.0, 1.0)
-	matm.roughness = 0.92
-	matm.metallic_specular = 0.12
-	for mi in rg.find_children("*", "MeshInstance3D", true, false):
-		var msh: = (mi as MeshInstance3D).mesh
-		for si in msh.get_surface_count():
-			var sm0: = msh.surface_get_material(si) as StandardMaterial3D
-			if mi.name == "wrestling-ring_1":
-				(mi as MeshInstance3D).set_surface_override_material(si, matm)
+	build_ring_kit()
+	build_ring_stands()
 
 	var logo: = MeshInstance3D.new()
 	var lcm: = CylinderMesh.new()
@@ -4072,7 +4282,7 @@ func build_ring():
 		lmt.uv1_scale = Vector3(2.0, 2.0, 1.0)
 	lmt.roughness = 0.95
 	logo.material_override = lmt
-	logo.position = Vector3(0, 0.126, -2.0)
+	logo.position = Vector3(0, 0.132, -2.0)
 	world.add_child(logo)
 
 	env.background_mode = Environment.BG_COLOR
@@ -4085,7 +4295,7 @@ func build_ring():
 		tsp.position = Vector3(cos(tang) * 6.0, 9.0, sin(tang) * 6.0 - 2.0)
 		tsp.look_at_from_position(tsp.position, Vector3(0, 0.3, -2.0), Vector3.UP)
 		tsp.light_color = Color(1.0, 0.95, 0.85)
-		tsp.light_energy = 2.2
+		tsp.light_energy = 1.3
 		tsp.spot_range = 18.0
 		tsp.spot_angle = 30.0
 		tsp.spot_attenuation = 0.6
@@ -4169,8 +4379,8 @@ func build_castle(a: Dictionary):
 	var D: = "res://m2d/"
 	for i in 6:
 		var tx: = -8.0 + i * 3.2
-		place(D + "torch_mounted.gltf.glb", Vector3(tx, 2.2, -2.0 - half + 0.8))
-		place(D + "torch_mounted.gltf.glb", Vector3(tx, 2.2, -2.0 + half - 0.8), PI)
+		prop_torch(Vector3(tx, 2.05, -2.0 - half + 0.75))
+		prop_torch(Vector3(tx, 2.05, -2.0 + half - 0.75), PI)
 		add_light(Vector3(tx, 2.6, -2.0 - half + 1.4), a.light, 2.6, 7.0)
 		if i % 2 == 0:
 			add_light(Vector3(tx, 2.6, -2.0 + half - 1.4), a.light, 2.0, 7.0)
@@ -4182,7 +4392,12 @@ func build_castle(a: Dictionary):
 	for i in 6:
 		var an: = rng.randf() * TAU
 		var r: = rng.randf_range(6.0, 9.0)
-		place(D + ["crates_stacked.gltf.glb", "barrel_large_decorated.gltf.glb"][i % 2], Vector3(cos(an) * r, 0, sin(an) * r - 2.0), rng.randf() * 6.0)
+		var cp2: = Vector3(cos(an) * r, 0, sin(an) * r - 2.0)
+		if i % 2 == 0:
+			prop_crate(cp2, rng.randf() * 6.0, 1.0)
+			prop_crate(cp2 + Vector3(0.1, 0.72, 0.05), rng.randf() * 6.0, 0.8)
+		else:
+			prop_barrel(cp2, rng.randf() * 6.0)
 	var sun: = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-40, 35, 0)
 	sun.light_color = Color(1, 0.85, 0.65)
@@ -4280,7 +4495,7 @@ func build_throne(a: Dictionary):
 	for i in 4:
 		var zz: = cz0 - 11.0 + i * 4.6
 		for sx in [-8.5, 8.5]:
-			place(D + "pillar.gltf.glb", Vector3(sx, 0, zz))
+			prop_pillar(Vector3(sx, 0, zz))
 			pass
 			add_light(Vector3(sx * 0.9, 3.0, zz), a.light, 2.4, 8.0)
 
@@ -6711,6 +6926,11 @@ func update_camera(dt: float):
 		var stg: = Vector3(fa.x, 1.18, fa.z) + sside * 0.3
 		cam.look_at(stg)
 		cam.fov = 32.0
+		return
+	if "--cam=arena" in OS.get_cmdline_user_args():
+		cam.position = Vector3(0.0, 3.4, 7.6)
+		cam.look_at(Vector3(0.0, 0.9, -2.0))
+		cam.fov = 58.0
 		return
 	if "--cam=side" in OS.get_cmdline_user_args():
 		var mid2: = Vector3((fa.x + fb.x) * 0.5, 0.0, (fa.z + fb.z) * 0.5)
