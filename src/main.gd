@@ -3821,11 +3821,12 @@ func build_forest(night: = false, grove: = false):
 		env.fog_density = 0.045
 		tint = Color(0.38, 0.2, 0.22)
 		if grove:
-			env.ambient_light_color = Color(0.12, 0.18, 0.3)
-			env.fog_light_color = Color(0.05, 0.09, 0.14)
-			env.fog_density = 0.04
-			tint = Color(0.22, 0.3, 0.38)
-	ground("res://env/fg_diff.jpg", "res://env/fg_nor_gl.jpg", Color(0.8, 0.8, 0.8) if not night else (Color(0.45, 0.28, 0.28) if not grove else Color(0.3, 0.36, 0.44)), 14.0)
+			env.ambient_light_color = Color(0.34, 0.42, 0.62)
+			env.ambient_light_energy = 1.2
+			env.fog_light_color = Color(0.10, 0.14, 0.22)
+			env.fog_density = 0.016
+			tint = Color(0.30, 0.38, 0.48)
+	ground("res://env/fg_diff.jpg", "res://env/fg_nor_gl.jpg", Color(0.8, 0.8, 0.8) if not night else (Color(0.45, 0.28, 0.28) if not grove else Color(0.62, 0.68, 0.78)), 14.0)
 	var rng: = RandomNumberGenerator.new()
 	rng.seed = 9
 	var H: = [8.83, 7.8, 5.9]
@@ -3888,7 +3889,22 @@ func build_forest(night: = false, grove: = false):
 	sun.rotation_degrees = Vector3(-30, 25, 0)
 	sun.light_color = Color(1, 0.82, 0.62) if not night else (Color(0.95, 0.22, 0.18) if not grove else Color(0.45, 0.6, 1.0))
 	sun.light_energy = 1.0 if not night else 0.9
+	if grove:
+		sun.light_energy = 1.9
 	world.add_child(sun)
+	if grove:
+		var moon_fill: = OmniLight3D.new()
+		moon_fill.position = Vector3(0, 6.5, -2.0)
+		moon_fill.light_color = Color(0.62, 0.72, 1.0)
+		moon_fill.light_energy = 2.4
+		moon_fill.omni_range = 22.0
+		world.add_child(moon_fill)
+		var gfill: = OmniLight3D.new()
+		gfill.position = Vector3(0, 2.2, -2.0)
+		gfill.light_color = Color(0.5, 0.62, 0.85)
+		gfill.light_energy = 1.1
+		gfill.omni_range = 14.0
+		world.add_child(gfill)
 
 func t3d_tex(nm: String, uv: float):
 	return null
@@ -4056,8 +4072,9 @@ func prop_cyl(r: float, h: float, pos: Vector3, col: Color, rot: = Vector3.ZERO,
 
 func prop_torch(pos: Vector3, ry: = 0.0):
 	var iron: = Color(0.16, 0.15, 0.14)
-	prop_box(Vector3(0.1, 0.1, 0.34), pos + Vector3(0, 0, 0.0), iron, ry)
-	prop_cyl(0.13, 0.2, pos + Vector3(0, 0.05, 0.14), iron, Vector3.ZERO, 0.5)
+	var fdir: = Vector3(0, 0, 1).rotated(Vector3.UP, ry)
+	prop_box(Vector3(0.1, 0.1, 0.34), pos, iron, ry)
+	prop_cyl(0.13, 0.2, pos + Vector3(0, 0.05, 0) + fdir * 0.14, iron, Vector3.ZERO, 0.5)
 	var fl: = MeshInstance3D.new()
 	var sm: = SphereMesh.new()
 	sm.radius = 0.11
@@ -4072,7 +4089,7 @@ func prop_torch(pos: Vector3, ry: = 0.0):
 	fm.emission_energy_multiplier = 3.2
 	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fl.material_override = fm
-	fl.position = pos + Vector3(0, 0.22, 0.14)
+	fl.position = pos + Vector3(0, 0.22, 0) + fdir * 0.14
 	world.add_child(fl)
 
 func prop_crate(pos: Vector3, ry: = 0.0, sc: = 1.0):
@@ -4230,8 +4247,8 @@ func build_ring_kit():
 			var rot: = Vector3(0, 0, PI / 2.0) if sd % 2 == 0 else Vector3(PI / 2.0, 0, 0)
 			prop_cyl(0.035, 9.9, cen, rope_cols[k], rot, 0.6)
 	# ring steps
-	prop_box(Vector3(1.8, 0.2, 0.8), Vector3(0, -0.02, -2.0 + 5.6), Color(0.12, 0.13, 0.3), 0.0, 0.9)
-	prop_box(Vector3(1.8, 0.2, 0.8), Vector3(0, -0.24, -2.0 + 6.1), Color(0.1, 0.11, 0.26), 0.0, 0.9)
+	prop_box(Vector3(2.2, 0.35, 0.7), Vector3(0, -0.055, -2.0 + 5.55), Color(0.11, 0.12, 0.28), 0.0, 0.9)
+	prop_box(Vector3(2.6, 0.17, 0.45), Vector3(0, -0.145, -2.0 + 6.05), Color(0.09, 0.10, 0.24), 0.0, 0.9)
 	floor_h = 0.12
 
 func build_ring_stands():
@@ -4246,19 +4263,30 @@ func build_ring_stands():
 			prop_box(Vector3(12.0, 0.5, 1.1), Vector3(0, yy - 0.25, -2.0) + dirv * rr, seat, atan2(dirv.x, dirv.z), 0.95)
 			for k in 10:
 				var off2: = -5.0 + k * 1.1
-				var hp: = Vector3(0, yy + 0.3, -2.0) + dirv * rr + side2 * off2
+				var bp2: = Vector3(0, yy + 0.05, -2.0) + dirv * rr + side2 * off2
+				var bd: = MeshInstance3D.new()
+				var bm2: = BoxMesh.new()
+				bm2.size = Vector3(0.34, 0.44, 0.28)
+				bd.mesh = bm2
+				var bmat: = StandardMaterial3D.new()
+				bmat.albedo_color = Color(0.045, 0.045, 0.055)
+				bmat.roughness = 1.0
+				bd.material_override = bmat
+				bd.position = bp2 + Vector3(0, 0.22, 0)
+				bd.rotation.y = atan2(dirv.x, dirv.z)
+				world.add_child(bd)
 				var hd: = MeshInstance3D.new()
 				var sm2: = SphereMesh.new()
-				sm2.radius = 0.13
-				sm2.height = 0.26
+				sm2.radius = 0.115
+				sm2.height = 0.24
 				sm2.radial_segments = 6
 				sm2.rings = 3
 				hd.mesh = sm2
 				var hm: = StandardMaterial3D.new()
-				hm.albedo_color = head_c[(sd + tier + k) % 4]
+				hm.albedo_color = Color(0.07, 0.065, 0.07)
 				hm.roughness = 1.0
 				hd.material_override = hm
-				hd.position = hp
+				hd.position = bp2 + Vector3(0, 0.5, 0)
 				world.add_child(hd)
 
 func build_ring():
@@ -4376,6 +4404,29 @@ func build_castle(a: Dictionary):
 			roof.material_override = rm
 			roof.position = tw.position + Vector3(0, (H + 4.0) * 0.5 + 1.5, 0)
 			world.add_child(roof)
+	var dark_brick: = StandardMaterial3D.new()
+	dark_brick.albedo_color = Color(0.33, 0.26, 0.23)
+	dark_brick.roughness = 0.95
+	for sd2 in 4:
+		var ang2: = sd2 * PI / 2.0
+		var bm2: = MeshInstance3D.new()
+		var bb2: = BoxMesh.new()
+		bb2.size = Vector3(half * 2 + 3, 1.1, 1.55)
+		bm2.mesh = bb2
+		bm2.material_override = dark_brick
+		bm2.position = Vector3(sin(ang2) * half, 0.55, cos(ang2) * half - 2.0)
+		bm2.rotation.y = ang2
+		world.add_child(bm2)
+		for pi2 in 3:
+			var po: = -7.0 + pi2 * 7.0
+			var pil: = MeshInstance3D.new()
+			var pb: = BoxMesh.new()
+			pb.size = Vector3(0.72, H, 1.62)
+			pil.mesh = pb
+			pil.material_override = dark_brick
+			pil.position = Vector3(sin(ang2) * half, H * 0.5, cos(ang2) * half - 2.0) + Vector3(po, 0, 0).rotated(Vector3.UP, ang2)
+			pil.rotation.y = ang2
+			world.add_child(pil)
 	var D: = "res://m2d/"
 	for i in 6:
 		var tx: = -8.0 + i * 3.2
